@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Sky Rush</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101d31;color:white;font:16px system-ui;overflow:hidden;touch-action:none}
+#app{height:100dvh;display:flex;flex-direction:column;padding:8px;gap:7px;max-width:900px;margin:auto}
+header{display:flex;justify-content:space-between;align-items:center;font-weight:900;letter-spacing:2px}
+.stats{display:flex;gap:6px}.stat{background:#1b3049;border-radius:9px;padding:5px 10px;text-align:center;flex:1;font-size:13px}.muted{color:#a9bfd2;font-size:11px}
+#stage{position:relative;flex:1;min-height:0}canvas{width:100%;height:100%;display:block;border-radius:12px}
+#menu{position:absolute;inset:0;background:#07182dcc;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;border-radius:12px}
+button{border:1px solid #52718d;background:#294663;color:white;border-radius:10px;padding:9px;font-weight:700;font-size:14px}
+.primary{background:#087d9b;border-color:#64dcf5;padding:12px 26px}
+.controls{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}.controls button{font-size:20px;padding:6px}
+#hangar{display:flex;gap:6px;overflow-x:auto}.plane{min-width:105px;flex:1;font-size:12px}.selected{background:#087d9b}
+</style></head><body><main id="app">
+<header><span>✈ SKY RUSH</span><span>🪙 <b id="coins">0</b></span></header>
+<div class="stats"><div class="stat"><span class="muted">СЧЁТ</span><br><b id="score">0</b></div><div class="stat"><span class="muted">РЕКОРД</span><br><b id="best">0</b></div><div class="stat"><span class="muted">САМОЛЁТ</span><br><b id="planeName">Falcon</b></div></div>
+<div id="stage"><canvas id="game" width="600" height="400"></canvas><div id="menu"><div style="font-size:45px">🛩️</div><h1>SKY RUSH</h1><p id="menuText">Уклоняйся от препятствий и собирай монеты!</p><button class="primary" id="play">ИГРАТЬ ▶</button></div></div>
+<div class="muted">Управление: кнопки, свайп или WASD / стрелки</div>
+<div class="controls"><button id="left">◀</button><button id="up">▲</button><button id="down">▼</button><button id="right">▶</button></div>
+<div><b>АНГАР</b><div id="hangar"></div></div>
+</main><script>
+(()=>{
+const $=id=>document.getElementById(id),c=$('game'),x=c.getContext('2d');
+const models=[['Falcon',0,'#f4f6ff',1],['Eagle',100,'#ffca45',1.15],['Thunder',250,'#ff6262',1.35],['Phantom',500,'#b9a2ff',1.55]];
+let save={};try{save=JSON.parse(localStorage.getItem('skyRush')||'{}')}catch(e){}
+let coins=save.coins||0,best=save.best||0,owned=save.owned||[true,false,false,false],selected=save.selected||0;
+let score=0,frame=0,playing=false,items=[],keys={},player={x:300,y:290},last=0;
+const persist=()=>{try{localStorage.setItem('skyRush',JSON.stringify({coins,best,owned,selected}))}catch(e){}};
+function hud(){$('coins').textContent=coins;$('score').textContent=score;$('best').textContent=best;$('planeName').textContent=models[selected][0]}
+function shop(){let h=$('hangar');h.innerHTML='';models.forEach((p,i)=>{let b=document.createElement('button');b.className='plane '+(i===selected?'selected':'');b.innerHTML=`${['🛩️','✈️','🛫','🚀'][i]} ${p[0]}<br><span class="muted">${owned[i]?'Доступен':'🪙 '+p[1]}</span>`;b.onclick=()=>{if(!owned[i]&&coins>=p[1]){coins-=p[1];owned[i]=true}else if(!owned[i])return;selected=i;persist();shop();hud()};h.appendChild(b)})}
+function background(){let g=x.createLinearGradient(0,0,0,400);g.addColorStop(0,'#399bc9');g.addColorStop(.7,'#a8dce2');g.addColorStop(1,'#e7d8a4');x.fillStyle=g;x.fillRect(0,0,600,400);
+x.fillStyle='#ffffff99';for(let i=0;i<5;i++){let a=(i*155-frame*.35%800+800)%800-100,b=45+i%3*45;x.beginPath();x.arc(a,b,18,0,7);x.arc(a+20,b-8,24,0,7);x.arc(a+42,b,18,0,7);x.fill()}
+x.fillStyle='#168da6';x.fillRect(0,290,600,110);for(let i=0;i<15;i++){let a=(i*47+frame*1.3)%620,b=310+i*19%80;x.strokeStyle='#b8f5e966';x.beginPath();x.moveTo(a,b);x.lineTo(a+17,b+Math.sin(frame*.05+i)*2);x.stroke()}
+x.fillStyle='#38866c';x.beginPath();x.moveTo(0,290);for(let a=0;a<=600;a+=12)x.lineTo(a,276+Math.sin(a*.025+frame*.009)*17+Math.sin(a*.07)*5);x.lineTo(600,310);x.lineTo(0,310);x.fill()}
+function drawPlane(){x.save();x.translate(player.x,player.y);x.fillStyle='#203d54';x.beginPath();x.moveTo(0,-25);x.lineTo(8,15);x.lineTo(0,10);x.lineTo(-8,15);x.closePath();x.fill();x.fillStyle=models[selected][2];x.beginPath();x.moveTo(0,-24);x.lineTo(5,13);x.lineTo(0,9);x.lineTo(-5,13);x.closePath();x.fill();x.fillStyle='#8de9ff';x.beginPath();x.ellipse(0,-7,3,7,0,0,7);x.fill();x.restore()}
+function finish(){playing=false;best=Math.max(best,score);persist();hud();$('menu').style.display='flex';$('menuText').textContent=`Полёт окончен! Счёт: ${score}. Монеты: ${coins}`;$('play').textContent='ЛЕТЕТЬ СНОВА ↻'}
+function loop(t){if(!playing)return;let dt=Math.min((t-last||16)/16.67,2);last=t;frame+=dt;background();let p=models[selected],dx=(keys.right?1:0)-(keys.left?1:0),dy=(keys.down?1:0)-(keys.up?1:0);player.x=Math.max(15,Math.min(585,player.x+dx*4*p[3]*dt));player.y=Math.max(25,Math.min(270,player.y+dy*4*p[3]*dt));
+if(frame%48<dt)items.push({x:25+Math.random()*550,y:-20,type:Math.random()<.65?'coin':'rock'});
+items.forEach(o=>{o.y+=2.8*p[3]*dt;if(Math.hypot(o.x-player.x,o.y-player.y)<(o.type==='coin'?19:23)){if(o.type==='coin'){coins+=10;o.hit=true;persist();hud()}else finish()}});
+items=items.filter(o=>o.y<430&&!o.hit);items.forEach(o=>{if(o.type==='coin'){x.fillStyle='#ffcb31';x.beginPath();x.arc(o.x,o.y,10,0,7);x.fill();x.strokeStyle='#fff0a0';x.stroke()}else{x.fillStyle='#9b564a';x.beginPath();x.moveTo(o.x,o.y-15);x.lineTo(o.x+15,o.y+12);x.lineTo(o.x-15,o.y+12);x.fill()}});
+drawPlane();score=Math.floor(frame/10);hud();if(playing)requestAnimationFrame(loop)}
+function start(){if(playing)return;playing=true;frame=0;score=0;items=[];player={x:300,y:280};last=0;$('menu').style.display='none';requestAnimationFrame(loop)}
+$('play').onclick=start;let map={ArrowLeft:'left',a:'left',ArrowRight:'right',d:'right',ArrowUp:'up',w:'up',ArrowDown:'down',s:'down'};
+onkeydown=e=>{if(map[e.key]){keys[map[e.key]]=true;e.preventDefault()}};onkeyup=e=>{if(map[e.key])keys[map[e.key]]=false};
+['left','right','up','down'].forEach(k=>{let b=$(k);b.onpointerdown=e=>{e.preventDefault();keys[k]=true};['pointerup','pointerleave','pointercancel'].forEach(v=>b.addEventListener(v,()=>keys[k]=false))});
+let drag=false;c.onpointerdown=e=>{drag=true;c.setPointerCapture(e.pointerId)};c.onpointerup=c.onpointercancel=()=>drag=false;c.onpointermove=e=>{if(drag&&playing){let r=c.getBoundingClientRect();player.x=(e.clientX-r.left)*600/r.width;player.y=(e.clientY-r.top)*400/r.height}};
+shop();hud();background();drawPlane();
+})();
+</script></body></html>
